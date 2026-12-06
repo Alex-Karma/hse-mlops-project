@@ -2,7 +2,14 @@
 
 from __future__ import annotations
 
+import json
+import pickle
+from pathlib import Path
+
 import pandas as pd
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+from .model import build_pipeline, prepare_features
 
 
 def split_by_snapshot_and_listing_id(
@@ -84,3 +91,72 @@ def split_by_snapshot_and_listing_id(
     }
 
     return train_df, test_df, split_info
+
+
+def train_and_save(
+    dataframe: pd.DataFrame,
+    target_column: str = "price",
+    artifact_dir: str | Path = "artifacts",
+    train_snapshot: str = "2026-03-21",
+    test_snapshot: str = "2026-09-17",
+    random_state: int = 42,
+):
+    """Fit on the train snapshot, evaluate on test and save artifacts."""
+    train_df, test_df, split_info = split_by_snapshot_and_listing_id(
+        dataframe=dataframe,
+        train_snapshot=train_snapshot,
+        test_snapshot=test_snapshot,
+    )
+
+    X_train, y_train, numeric_columns, categorical_columns = prepare_features(
+        train_df, target_column=target_column
+    )
+    X_test, y_test, _, _ = prepare_features(
+        test_df, target_column=target_column
+    )
+
+    X_test = X_test.reindex(columns=X_train.columns)
+
+    if X_train.empty or X_test.empty:
+        raise ValueError("После очистки целевой переменной train или test пуст.")
+
+    pipeline = build_pipeline(numeric_columns, categorical_columns)
+    pipeline.fit(X_train, y_train)
+    predictions = pipeline.predict(X_test)
+
+    metrics = {
+        "mae": float(mean_absolute_error(y_test, predictions)),
+        "rmse": float(mean_squared_error(y_test, predictions) ** 0.5),
+        "r2": float(r2_score(y_test, predictions)),
+    }
+
+    split_info["train_rows"] = int(len(X_train))
+    split_info["test_rows"] = int(len(X_test))
+
+    metadata = {
+        "target_column": target_column,
+        "feature_columns": list(X_train.columns),
+        "numeric_columns": numeric_columns,
+        "categorical_columns": categorical_columns,
+        "metrics": metrics,
+        "rows_used": int(len(X_train) + len(X_test)),
+        "train_rows": int(len(X_train)),
+        "test_rows": int(len(X_test)),
+        "random_state": random_state,
+        "model_type": "RandomForestRegressor",
+        "split": split_info,
+    }
+
+    artifact_path = Path(artifact_dir)
+    artifact_path.mkdir(parents=True, exist_ok=True)
+
+    model_path = artifact_path / "model.pkl"
+    metadata_path = artifact_path / "model_metadata.json"
+
+    with model_path.open("wb") as file:
+        pickle.dump(pipeline, file)
+
+    with metadata_path.open("w", encoding="utf-8") as file:
+        json.dump(metadata, file, ensure_ascii=False, indent=2)
+
+    return pipeline, metadata, model_path, metadata_path

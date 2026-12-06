@@ -80,3 +80,17 @@ def read_data(
             f"Переключаемся на локальный файл: {path}"
         )
         return pd.read_csv(path)
+
+
+def load_dataset_from_env() -> pd.DataFrame:
+    """Load the configured dataset from S3, with an optional local fallback."""
+    s3_uri = os.getenv("S3_URI", "").strip()
+    if s3_uri:
+        bucket, key = parse_s3_uri(s3_uri)
+    else:
+        bucket = os.getenv("S3_BUCKET", "mlops26-course-bucket")
+        key = os.getenv("S3_KEY", "prepared/train.csv")
+
+    local_path = os.getenv("LOCAL_DATA_PATH", "").strip() or None
+    print(f"Источник данных: s3://{bucket}/{key}")
+    return read_data(bucket, key, local_path=local_path)

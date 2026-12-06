@@ -1,0 +1,16 @@
+.git
+.venv
+venv
+__pycache__
+*.py[cod]
+.ipynb_checkpoints
+.ipynb
+*.ipynb
+.env
+.env.*
+!.env.example
+data
+artifacts
+.pytest_cache
+.idea
+.vscode

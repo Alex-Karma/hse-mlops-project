@@ -1,0 +1,23 @@
+services:
+  train:
+    build:
+      context: .
+      dockerfile: Dockerfile.train
+    environment:
+      S3_URI: ${S3_URI:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_KEY: ${S3_KEY:-}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-https://storage.yandexcloud.net}
+      S3_REGION: ${S3_REGION:-ru-central1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      TARGET_COLUMN: ${TARGET_COLUMN:-price}
+      TRAIN_SNAPSHOT: ${TRAIN_SNAPSHOT:-2026-03-21}
+      TEST_SNAPSHOT: ${TEST_SNAPSHOT:-2026-09-17}
+      ARTIFACT_DIR: /artifacts
+    volumes:
+      - model_data:/artifacts
+    restart: "no"
+
+volumes:
+  model_data:
