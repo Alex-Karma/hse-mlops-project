@@ -60,6 +60,8 @@ pip install -r requirements-dev.txt
 
 ## Что сделано
 
+### Ноутбуки
+
 В `01_training.ipynb` реализовано базовое обучение с раздельной предобработкой и моделью:
 
 1. загрузка `.env` и подключение к S3;
@@ -80,6 +82,42 @@ Pipeline обучается вызовом `pipeline.fit(X_train, y_train)`. П�
 
 После обучения Pipeline сохраняется через `pickle` в `artifacts/model.pkl`. Метаданные сохраняются в `artifacts/model_metadata.json`. Затем модель загружается обратно через `pickle.load`, и на test повторно выполняется `predict` без обучения.
 
+### Docker Batch
+
+Обучение из ноутбука перенесено в `train.py`. Скрипт загружает CSV из S3, выполняет разделение по снимкам, обучает Pipeline, считает метрики и сохраняет:
+
+- `/artifacts/model.pkl` - обученный Pipeline;
+- `/artifacts/model_metadata.json` - целевую колонку, список признаков, метрики и сведения о разделении.
+
+`Dockerfile.train` собирает образ с Python и зависимостями и запускает `python train.py`. В `compose.yaml` пока настроен только сервис `train`, подключённый к именованному volume `model_data`.
+
+Собрать билд и создать образ:
+
+```bash
+docker compose build train
+```
+
+Запустить обучение руками (создать pkl модели):
+
+```bash
+docker compose up train
+```
+
+Проверить статус и логи:
+
+```bash
+docker compose ps -a
+docker compose logs train
+docker volume ls
+```
+
+Очистка перед повторным запуском с нуля:
+```bash
+docker compose down -v --remove-orphans
+```
+
+После успешного выполнения контейнер завершается с кодом `0`, а модель остаётся в volume. Локальный CSV в Docker не передаётся: контейнер обучения читает данные из S3.
+
 ## Структура на текущем этапе
 
 ```text
@@ -91,10 +129,14 @@ Pipeline обучается вызовом `pipeline.fit(X_train, y_train)`. П�
 │   ├── data.py
 │   └── model.py
 │   └── training.py
+├── train.py
+├── Dockerfile.train
+├── compose.yaml
 ├── requirements.txt
 ├── requirements-dev.txt
 ├── .env.example
 ├── .gitignore
+├── .dockerignore
 └── README.md
 └── LICENSE
 ```
