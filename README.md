@@ -1,61 +1,93 @@
-# MLOps
+# Курсовой проект по ML/DLOps
 
-Курсовой проект по ML/DLOps
+Решение задачи регрессии: предсказываю цену проживания в объявлении Airbnb (`price`) по характеристикам жилья.
 
+На текущем этапе реализованы чтение данных из S3, подготовка признаков, обучение модели и оценка качества.
+
+## Данные
+
+Используется CSV Inside Airbnb. Данные читаются напрямую из S3-совместимого хранилища через `boto3` (`get_object` и `response["Body"]`). Для локального запуска ноутбука можно указать резервный файл `data/listings.csv`.
+
+Настройки S3 по умолчанию:
+
+- bucket: `mlops26-course-bucket`;
+- key: `prepared/listings.csv`;
+- endpoint: `https://storage.yandexcloud.net`;
+- region: `ru-central1`.
+
+Целевая колонка - `price`.
+
+### Подготовка данных и разделение
+
+В датасете есть три снимка:
+
+- `2026-03-21` - train;
+- `2026-06-19` - валидация (не используется на текущем этапе);
+- `2026-09-17` - test.
+
+В train остаются мартовские объявления. В test попадают только сентябрьские `listing_id`, которых нет в мартовском снимке. Если ID встречается в обоих снимках, он остаётся в train, а сентябрьская запись исключается из test. Поэтому пересечения `listing_id` между выборками нет.
+
+Перед обработкой удаляются полные дубликаты. Внутри каждой выборки оставляется одна запись на `listing_id`. Колонки `listing_id` и `snapshot_date` нужны для разделения данных, поэтому в модель не передаются. Остальные признаки делятся по типу: числовые колонки идут в числовую обработку, `object` - в категориальную.
 
 ## Установка окружения
 
-Вариант с conda:
+```bash
+python -m venv .venv
+```
+
+Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+macOS / Linux:
 
 ```bash
-conda create -n mlops26 python=3.11 -y
-conda activate mlops26
-conda install jupyterlab ipykernel pandas boto3 -y
-python -m ipykernel install --user --name mlops26
+source .venv/bin/activate
 ```
 
-
-pip install:
+Установка зависимостей:
 
 ```bash
-pip install boto3 pandas
+python -m pip install --upgrade pip
+pip install -r requirements-dev.txt
 ```
 
+Создать `.env` на основе `.env.example` и указать свои реквизиты.
 
-## Задача ДЗ1 пункт 1
+`S3_URI` можно оставить пустым. Если он заполнен, используется полный адрес `s3://bucket/key`. Реальные ключи нельзя добавлять в Git. Локальный CSV используется только как резервный источник для ноутбука; основной источник — S3.
 
-Чтение CSV из S3 (Yandex Object Storage) в `pandas.DataFrame` с запасным
-чтением из локальной копии, если S3 недоступен.
+Открыть `01_training.ipynb` и выполнить ячейки сверху вниз.
 
-В `01_read_data.ipynb` реализованы две функции:
+## Обучение и оценка
 
-- `read_s3_csv(bucket, key)` — читает CSV из S3 через `boto3` (`get_object`);
-- `read_data(bucket, key, local_path=None)` — пробует S3, а при ошибке доступа
-  или сети (`BotoCoreError`, `ClientError`, `OSError`) выводит предупреждение
-  и читает локальный CSV. Ошибки формата CSV намеренно не перехватываются.
+В `01_training.ipynb` последовательно выполняются:
 
-### Источник данных
+1. загрузка `.env` и подключение к S3;
+2. чтение CSV;
+3. разделение на мартовский train и сентябрьский test без пересечения ID;
+4. подготовка числовых и категориальных признаков;
+5. заполнение пропусков через `SimpleImputer`, масштабирование числовых признаков через `StandardScaler` и кодирование категориальных через `OneHotEncoder`;
+6. обучение `RandomForestRegressor`;
+7. расчёт MAE, RMSE и R² на тестовой и тренировачной выборке.
 
-| Параметр | Значение |
-|---|---|
-| endpoint_url | Yandex Object Storage (`https://storage.yandexcloud.net`) |
-| region_name | `ru-central1` |
-| Bucket | `mlops26-course-bucket` |
-| Key | `prepared/listings.csv` |
-| Локальная копия | `data/listings.csv` (в Git не хранится) |
+На этом этапе предобработка и модель обучаются отдельно: преобразователь настраивается только на train, а к test применяется `transform`.
 
-### Доступ к S3
+## Структура на текущем этапе
 
-Ключи в репозиторий не добавляются. Создайте рядом с ноутбуком файл
-`secretkeys.py` (он указан в `.gitignore`):
-
-```python
-ACCESS_KEY = "<SECRET_ACCESS_KEY>"
-KEY_ID = "<ACCESS_KEY_ID>"
+```text
+.
+├── 01_training.ipynb
+├── ml_project/
+│   ├── __init__.py
+│   ├── data.py
+│   └── model.py
+│   └── training.py
+├── requirements.txt
+├── requirements-dev.txt
+├── .env.example
+├── .gitignore
+└── README.md
+└── LICENSE
 ```
-
-### Локальная копия данных
-
-Для запасного сценария положите копию того же CSV в `data/listings.csv`
-(скачайте её один раз из S3 ячейкой «Локальная копия» в ноутбуке или
-получите у преподавателя). Папка `data/` в Git не попадает.
