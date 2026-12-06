@@ -6,7 +6,7 @@
 
 ## Данные
 
-Используется CSV Inside Airbnb. Данные читаются напрямую из S3-совместимого хранилища через `boto3` (`get_object` и `response["Body"]`). Для локального запуска ноутбука можно указать резервный файл `data/listings.csv`.
+Используется CSV Airbnb. Данные читаются напрямую из S3-совместимого хранилища через `boto3` (`get_object` и `response["Body"]`). Для локального запуска ноутбука можно указать резервный файл `data/listings.csv`.
 
 Настройки S3 по умолчанию:
 
@@ -118,6 +118,63 @@ docker compose down -v --remove-orphans
 
 После успешного выполнения контейнер завершается с кодом `0`, а модель остаётся в volume. Локальный CSV в Docker не передаётся: контейнер обучения читает данные из S3.
 
+### Docker API
+
+`api/app.py` - FastAPI-приложение. При старте оно загружает `model.pkl` и `model_metadata.json` из `/artifacts`. Обучение внутри API не выполняется.
+
+`POST /predict` принимает JSON с массивом `instances`. Каждый объект содержит исходные признаки объявления. API формирует DataFrame в порядке признаков, сохранённом в метаданных, и передаёт его в Pipeline.
+
+`Dockerfile.api` собирает отдельный образ API. Оба сервиса используют один volume `model_data`. В `compose.yaml` у API задано условие `depends_on: train` с `condition: service_completed_successfully`, поэтому API запускается после успешного завершения обучения.
+
+Запустить весь проект:
+
+```bash
+docker compose up --build
+```
+
+После запуска API доступен по адресу `http://localhost:8000`, Swagger - `http://localhost:8000/docs`.
+
+Проверка состояния:
+
+```bash
+http://localhost:8000/health
+```
+
+Пример запроса predict в Swagger:
+
+```bash
+{
+  "instances": [
+    {
+      "latitude": 51.52815,
+      "longitude": -0.07468,
+      "accommodates": 6,
+      "bathrooms": 1.0,
+      "bedrooms": 2.0,
+      "beds": 3.0,
+      "minimum_nights": 1.0,
+      "neighbourhood_cleansed": "Tower Hamlets",
+      "property_type": "Entire rental unit",
+      "room_type": "Entire home/apt"
+    }
+  ]
+}
+```
+
+В запросе нужно передавать признаки, которые использовались при обучении. Их точный список находится в `model_metadata.json`. Пример показывает формат запроса; предсказанное значение зависит от обученной модели.
+
+Остановить контейнеры:
+
+```bash
+docker compose down
+```
+
+Удалить контейнеры и volume с моделью:
+
+```bash
+docker compose down -v
+```
+
 ## Структура на текущем этапе
 
 ```text
@@ -130,7 +187,11 @@ docker compose down -v --remove-orphans
 │   └── model.py
 │   └── training.py
 ├── train.py
+├── api/
+│   ├── __init__.py
+│   └── app.py
 ├── Dockerfile.train
+├── Dockerfile.api
 ├── compose.yaml
 ├── requirements.txt
 ├── requirements-dev.txt
