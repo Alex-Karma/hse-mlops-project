@@ -1,4 +1,4 @@
-"""Train the Inside Airbnb regression Pipeline from S3 and save model.pkl."""
+"""Train the Airbnb regression Pipeline from S3 and save model.pkl."""
 
 import os
 
