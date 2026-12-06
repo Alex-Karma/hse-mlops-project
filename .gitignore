@@ -1,21 +1,32 @@
-# окружения и кэш
-.venv/
+# Python
 __pycache__/
-.ipynb_checkpoints/
+*.py[cod]
+*.pyo
 .pytest_cache/
-.DS_Store
+.mypy_cache/
+.ruff_cache/
 
-# данные и артефакты (создаются командой, в Git не хранятся)
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Data and model artifacts
 data/
 artifacts/
-outputs/
 *.pkl
+*.joblib
 
-# MLflow
-mlruns/
-mlartifacts/
-*.db
+# Jupyter
+.ipynb_checkpoints/
 
-# секреты
-.env
-secretkeys.py
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

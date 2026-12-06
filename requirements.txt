@@ -1,0 +1,7 @@
+boto3
+python-dotenv
+numpy
+pandas
+scikit-learn
+fastapi
+uvicorn[standard]
