@@ -15,7 +15,11 @@ python -m ipykernel install --user --name mlops26
 ```
 
 
+pip install:
+
+```bash
 pip install boto3 pandas
+```
 
 
 ## Задача ДЗ1 пункт 1
