@@ -87,3 +87,16 @@ def build_regressor() -> RandomForestRegressor:
         random_state=42,
         n_jobs=-1
     )
+
+
+def build_pipeline(
+    numeric_columns: list[str],
+    categorical_columns: list[str],
+) -> Pipeline:
+    """Combines preprocessing and the model into a single sklearn Pipeline."""
+    return Pipeline(
+        steps=[
+            ("preprocessing", build_preprocessor(numeric_columns, categorical_columns)),
+            ("model", build_regressor()),
+        ]
+    )
