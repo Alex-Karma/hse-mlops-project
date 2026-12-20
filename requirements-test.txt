@@ -1,0 +1,9 @@
+# Set of dependencies for pytest and CI
+boto3
+python-dotenv
+numpy
+pandas
+scikit-learn
+fastapi
+httpx
+pytest
