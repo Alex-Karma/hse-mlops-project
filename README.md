@@ -188,6 +188,25 @@ docker compose down -v
 7. получение таблицы экспериментов через `mlflow.search_runs()` и выбор лучшей модели по значению r2;
 8. загрузка сохранённой модели из MLflow и проверка её предсказаний на тестовой выборке.
 
+### Тестирование (pytest)
+
+Тесты лежат в `tests/` и запускаются локально без реального S3, Docker, MLflow-сервера и полного обучения: данные синтетические и маленькие, обращения к S3 заменены mock-объектами (`unittest.mock`).
+
+| Файл | Что проверяет |
+|---|---|
+| `tests/conftest.py` | небольшой датасет с двумя снимками и пропусками, обученный на нём Pipeline |
+| `tests/test_data.py` | чтение из S3 по bucket/key и `s3://` URI (mock `boto3`), fallback на локальный CSV, очистка целевой переменной, `prepare_features`, разделение по снимкам без пересечения `listing_id` |
+| `tests/test_pipeline.py` | структура Pipeline, отсутствие NaN после предобработки, число колонок после `ColumnTransformer`, импутер учится только на train, число предсказаний, неизвестные категории и пропуски на входе |
+| `tests/test_persistence.py` | `pickle.dump` / `pickle.load` Pipeline и совпадение предсказаний, `train_and_save` в `tmp_path` с проверкой `model.pkl` и `model_metadata.json` |
+| `tests/test_api.py` | `POST /predict` через `fastapi.testclient.TestClient`: один объект, пакет, неполные признаки, ошибки валидации 422, `/health`, ошибка старта без модели |
+
+Настройки pytest находятся в `pytest.ini` (`pythonpath = .`, каталог `tests/`).
+
+Запуск тестов:
+```bash
+python -m pytest
+```
+
 ## Структура на текущем этапе
 
 ```text
@@ -204,6 +223,13 @@ docker compose down -v
 ├── api/
 │   ├── __init__.py
 │   └── app.py
+├── tests/
+│   ├── conftest.py
+│   ├── test_data.py
+│   ├── test_pipeline.py
+│   ├── test_persistence.py
+│   └── test_api.py
+├── pytest.ini
 ├── Dockerfile.train
 ├── Dockerfile.api
 ├── compose.yaml
