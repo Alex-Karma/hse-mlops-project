@@ -207,6 +207,17 @@ docker compose down -v
 python -m pytest
 ```
 
+### CI: GitHub Actions
+
+Workflow `.github/workflows/tests.yml` запускается при каждом `push` и `pull_request`:
+
+1. скачивает репозиторий (`actions/checkout`);
+2. устанавливает Python 3.11 (`actions/setup-python`, кэш pip);
+3. ставит зависимости из `requirements-test.txt`;
+4. запускает `python -m pytest`.
+
+`requirements-test.txt` — облегчённый список зависимостей только для тестов (без `mlflow`, `jupyter`, `uvicorn`), поэтому установка в CI быстрая.
+
 ## Структура на текущем этапе
 
 ```text
@@ -229,6 +240,9 @@ python -m pytest
 │   ├── test_pipeline.py
 │   ├── test_persistence.py
 │   └── test_api.py
+├── .github/
+│   └── workflows/
+│       └── tests.yml
 ├── pytest.ini
 ├── Dockerfile.train
 ├── Dockerfile.api
