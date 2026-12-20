@@ -34,3 +34,6 @@ Thumbs.db
 # Local MLflow data
 mlruns/
 mlflow.db
+
+# Прогнозы для Streamlit
+predictions/

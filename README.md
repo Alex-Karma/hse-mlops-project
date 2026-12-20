@@ -216,7 +216,40 @@ Workflow `.github/workflows/tests.yml` запускается при каждо�
 3. ставит зависимости из `requirements-test.txt`;
 4. запускает `python -m pytest`.
 
-`requirements-test.txt` — облегчённый список зависимостей только для тестов (без `mlflow`, `jupyter`, `uvicorn`), поэтому установка в CI быстрая.
+`requirements-test.txt` - облегчённый список зависимостей только для тестов (без `mlflow`, `jupyter`, `uvicorn`), поэтому установка в CI быстрая.
+
+### Streamlit: анализ предсказаний
+
+Локальное приложение `app.py` сравнивает распределения предсказаний **базовой** и **новой** выборок.
+
+**1. Получить прогнозы на актуальных данных.** Скрипт читает датасет напрямую из S3 (те же переменные окружения и `.env`, что у `train.py`), делит его на два снимка функцией `split_by_snapshot_and_listing_id` (как при обучении, без повторов `listing_id`) и считает `price` обученным Pipeline:
+
+```bash
+python scripts/predict_csv.py
+```
+
+Нужны `artifacts/model.pkl` и `artifacts/model_metadata.json` (создаются в `02_pipeline.ipynb` или `train.py`). Результат:
+
+- `predictions/base_predictions.csv` - снимок `TRAIN_SNAPSHOT` (базовая выборка);
+- `predictions/new_predictions.csv` - снимок `TEST_SNAPSHOT`, в который попадают только `listing_id`, которых нет в базовой выборке.
+
+Колонки файлов: `listing_id`, `snapshot_date`, `price` (если есть в данных) и `prediction`.
+
+**2. Запустить приложение.**
+
+```bash
+streamlit run app.py
+```
+
+Приложение открывается на `http://localhost:8501`. Сначала оно просит загрузить два CSV (базовый и новый), и только после этого показывает результаты:
+
+- число объектов, среднее и медиану предсказаний, PSI (PSI < 0.1 - сдвига почти нет, 0.1–0.25 - умеренный, > 0.25 - сильный; это эмпирические ориентиры);
+- метрики качества: MAE, RMSE и r2;
+- **гистограмму** предсказаний двух выборок на общих интервалах (доли объектов);
+- **ящик с усами** для каждой выборки;
+- таблицу статистик (среднее, std, min, квартили, p95, max).
+
+В CSV нужна числовая колонка `prediction`. Расчёты вынесены в `ml_project/analysis.py` и проверяются `tests/test_analysis.py`.
 
 ## Структура на текущем этапе
 
@@ -225,8 +258,10 @@ Workflow `.github/workflows/tests.yml` запускается при каждо�
 ├── 01_training.ipynb
 ├── 02_pipeline.ipynb
 ├── 03_mlflow.ipynb
+├── app.py
 ├── ml_project/
 │   ├── __init__.py
+│   ├── analysis.py
 │   ├── data.py
 │   └── model.py
 │   └── training.py
@@ -234,6 +269,8 @@ Workflow `.github/workflows/tests.yml` запускается при каждо�
 ├── api/
 │   ├── __init__.py
 │   └── app.py
+├── scripts/
+│   └── predict_csv.py
 ├── tests/
 │   ├── conftest.py
 │   ├── test_data.py
@@ -249,6 +286,8 @@ Workflow `.github/workflows/tests.yml` запускается при каждо�
 ├── compose.yaml
 ├── requirements.txt
 ├── requirements-dev.txt
+├── requirements-test.txt
+├── requirements-app.txt
 ├── .env.example
 ├── .gitignore
 ├── .dockerignore
