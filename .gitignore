@@ -30,3 +30,7 @@ artifacts/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local MLflow data
+mlruns/
+mlflow.db

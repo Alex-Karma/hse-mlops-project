@@ -5,3 +5,4 @@ pandas
 scikit-learn
 fastapi
 uvicorn[standard]
+mlflow>=3,<4
